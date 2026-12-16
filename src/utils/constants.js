@@ -831,3 +831,6 @@ export const OKAPI_TENANT_HEADER = 'X-Okapi-Tenant';
 
 export const TENANT_ADDRESSES_API = 'tenant-addresses';
 export const TAGS_SCOPE = 'ui-tags.tags.manage';
+
+// Symbol keys are skipped by JSON.stringify, so the tree node a relation belongs to is not sent to the backend
+export const RELATION_SOURCE = Symbol('relationSource');

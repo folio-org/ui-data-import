@@ -32,6 +32,7 @@ import {
   STATE_MANAGEMENT,
   okapiShape,
   DEFAULT_DELETE_MARC_AUTH_ACTION_ID,
+  RELATION_SOURCE,
 } from '../../utils';
 import { ProfileBranch } from './ProfileBranch';
 import { ProfileLinker } from './ProfileLinker';
@@ -112,11 +113,12 @@ export const ProfileTree = memo(({
       masterProfileId,
       detailProfileId: line.profileId || line.content.id,
       reactTo,
+      node: line,
     });
 
     (line.childSnapshotWrappers || []).forEach(child => {
       if (child.contentType !== PROFILE_TYPES.MAPPING_PROFILE) {
-        getSubtreeRelations(child, child.profileId || child.content.id, child.reactTo, relations);
+        getSubtreeRelations(child, line.profileId || line.content.id, child.reactTo, relations);
       }
     });
 
@@ -126,6 +128,27 @@ export const ProfileTree = memo(({
   const getRelationKey = ({ masterProfileId, detailProfileId, reactTo }) => (
     JSON.stringify([masterProfileId, detailProfileId, reactTo || null])
   );
+
+  // the same profile can be used in several places, which produces identical relations,
+  // so a relation is matched by the tree node it was created for and only then by its key
+  const removeRelations = (relations, relationsToRemove) => {
+    const remaining = [...relations];
+
+    relationsToRemove.forEach(({ node, ...relToRemove }) => {
+      const key = getRelationKey(relToRemove);
+      let index = remaining.findIndex(rel => rel[RELATION_SOURCE] === node);
+
+      if (index < 0) {
+        index = remaining.findIndex(rel => !rel[RELATION_SOURCE] && getRelationKey(rel) === key);
+      }
+
+      if (index >= 0) {
+        remaining.splice(index, 1);
+      }
+    });
+
+    return remaining;
+  };
 
   const composeRelations = ({
     lines,
@@ -177,8 +200,10 @@ export const ProfileTree = memo(({
     // filter match profiles so linked profile is not the same as parent profile
     const linesToAdd = lines.filter(line => line.content.id !== masterId);
 
+    const massagedAddedProfiles = massageAddedProfiles(linesToAdd, addedProfileType, order, reactTo);
+
     if (linesToAdd && linesToAdd.length) {
-      const relsToAdd = [...addedRelations, ...composeRelations({
+      const newRelations = composeRelations({
         lines: linesToAdd,
         masterId,
         masterType,
@@ -187,7 +212,11 @@ export const ProfileTree = memo(({
         detailWrapperId: null,
         reactTo,
         order,
-      })];
+      }).map((rel, i) => ({
+        ...rel,
+        [RELATION_SOURCE]: massagedAddedProfiles[i],
+      }));
+      const relsToAdd = [...addedRelations, ...newRelations];
 
       // set added relations to form field
       onLink(relsToAdd);
@@ -195,8 +224,6 @@ export const ProfileTree = memo(({
       // set added relations to component state
       setAddedRelations(relsToAdd);
     }
-
-    const massagedAddedProfiles = massageAddedProfiles(linesToAdd, addedProfileType, order, reactTo);
 
     const sectionData = [...profilesInSection, ...massagedAddedProfiles];
     const sectionDataForStorage = set({}, localDataKey, sectionData);
@@ -219,10 +246,7 @@ export const ProfileTree = memo(({
     localDataKey,
   }) => {
     const subtreeRelations = getSubtreeRelations(line, masterId, reactTo);
-    const subtreeRelationKeys = new Set(subtreeRelations.map(getRelationKey));
-    const relsToAdd = [...addedRelations].filter(rel => {
-      return !subtreeRelationKeys.has(getRelationKey(rel));
-    });
+    const relsToAdd = removeRelations(addedRelations, subtreeRelations);
 
     if (relsToAdd.length !== addedRelations.length) {
       onLink(relsToAdd);
@@ -230,7 +254,8 @@ export const ProfileTree = memo(({
     }
 
     // find unlinking profile index in section
-    const index = sectionData.findIndex(item => item.content.id === line.content.id);
+    const lineIndex = sectionData.indexOf(line);
+    const index = lineIndex >= 0 ? lineIndex : sectionData.findIndex(item => item.content.id === line.content.id);
 
     // check whether the unlinking profile was added during editing
     const indexOfUnlinkedProfileInAddedProfiles = findRelIndex(addedRelations, masterId, line, reactTo);
@@ -254,14 +279,11 @@ export const ProfileTree = memo(({
       // set unlinked relations to component state
       setDeletedRelations(relsToDel);
     } else {
-      const remainingAddedRelations = [...addedRelations]
-        .filter(rel => !subtreeRelationKeys.has(getRelationKey(rel)));
-
       // set added relations to form field
-      onLink(remainingAddedRelations);
+      onLink(relsToAdd);
 
       // set added relations to component state
-      setAddedRelations(remainingAddedRelations);
+      setAddedRelations(relsToAdd);
     }
 
     const newSectionData = [...sectionData];

@@ -20,3 +20,6 @@ artifacts
 
 # Dependency directories
 node_modules/
+
+.stripesclirc
+stripes.config.local.js
