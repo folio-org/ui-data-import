@@ -2,13 +2,9 @@ import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import {
   Field,
-  formValueSelector,
-  change,
-} from 'redux-form';
-import {
-  connect,
-  batch,
-} from 'react-redux';
+  useForm,
+  useFormState,
+} from 'react-final-form';
 import {
   FormattedMessage,
   injectIntl,
@@ -116,28 +112,61 @@ const validateData = (dataValue, fieldValue) => {
   return null;
 };
 
-const mapDispatchToProps = dispatch => ({
-  resetDisabledFields: () => {
-    batch(() => {
-      dispatch(change('editableListForm', 'items[0].indicator1', ''));
-      dispatch(change('editableListForm', 'items[0].indicator2', ''));
-      dispatch(change('editableListForm', 'items[0].subfield', ''));
-      dispatch(change('editableListForm', 'items[0].data', ''));
-    });
-  },
-});
-const selectFormValues = state => {
-  const selector = formValueSelector('editableListForm');
+const ResettingTextField = ({ input, ...rest }) => {
+  const { batch, change } = useForm();
 
-  return { formValues: selector(state, 'items') };
+  const onChange = e => {
+    input.onChange(e);
+
+    const newValue = e?.target ? e.target.value : e;
+
+    if (DISABLED_FOR_SUBFIELD_AND_INDICATORS_FIELDS.some(field => field === newValue)) {
+      batch(() => {
+        ['indicator1', 'indicator2', 'subfield', 'data'].forEach(name => change(`items[0].${name}`, ''));
+      });
+    }
+  };
+
+  return (
+    <TextField
+      {...rest}
+      input={{ ...input, onChange }}
+    />
+  );
+};
+
+ResettingTextField.propTypes = { input: PropTypes.object.isRequired };
+
+const DisableableTextField = ({
+  name,
+  placeholder,
+  ...rest
+}) => {
+  const { values } = useFormState({ subscription: { values: true } });
+  const disabled = DISABLED_FOR_SUBFIELD_AND_INDICATORS_FIELDS.some(field => field === values.items?.[0]?.field);
+
+  return (
+    <Field
+      {...rest}
+      name={name}
+      component={TextField}
+      marginBottom0
+      fullWidth
+      placeholder={placeholder}
+      disabled={disabled}
+    />
+  );
+};
+
+DisableableTextField.propTypes = {
+  name: PropTypes.string.isRequired,
+  placeholder: PropTypes.string,
 };
 
 class MARCFieldProtectionComponent extends Component {
   static propTypes = {
     stripes: PropTypes.object.isRequired,
     intl: PropTypes.object.isRequired,
-    formValues: PropTypes.arrayOf(PropTypes.object),
-    resetDisabledFields: PropTypes.func,
   };
 
   constructor(props) {
@@ -152,19 +181,13 @@ class MARCFieldProtectionComponent extends Component {
   suppressDelete = ({ source }) => source === MARC_FIELD_PROTECTION_SOURCE.SYSTEM.value;
 
   getFieldComponents = () => {
-    const newFieldProtection = this.props.formValues?.[0];
-
     const disabledFieldElement = ({
       fieldProps,
       name,
     }) => (
-      <Field
+      <DisableableTextField
         {...fieldProps}
-        component={TextField}
-        marginBottom0
-        fullWidth
         placeholder={name}
-        disabled={DISABLED_FOR_SUBFIELD_AND_INDICATORS_FIELDS.some(field => field === newFieldProtection?.field)}
       />
     );
 
@@ -174,15 +197,10 @@ class MARCFieldProtectionComponent extends Component {
     }) => (
       <Field
         {...fieldProps}
-        component={TextField}
+        component={ResettingTextField}
         marginBottom0
         fullWidth
         placeholder={name}
-        onChange={(e, newValue) => {
-          if (DISABLED_FOR_SUBFIELD_AND_INDICATORS_FIELDS.some(field => field === newValue)) {
-            this.props.resetDisabledFields();
-          }
-        }}
       />
     );
 
@@ -280,6 +298,7 @@ class MARCFieldProtectionComponent extends Component {
           stripes={stripes}
           fieldComponents={this.getFieldComponents()}
           editable={hasPerm}
+          formType="final-form"
         />
       </TitleManager>
     );
@@ -289,5 +308,4 @@ class MARCFieldProtectionComponent extends Component {
 export const MARCFieldProtection = flow([
   () => injectIntl(MARCFieldProtectionComponent),
   withStripes,
-  connect(selectFormValues, mapDispatchToProps),
 ])();
