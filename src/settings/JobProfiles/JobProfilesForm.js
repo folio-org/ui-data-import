@@ -58,6 +58,7 @@ import {
   LAYER_TYPES,
   isFieldPristine,
   getFlattenProfileTreeContent,
+  RELATION_SOURCE,
 } from '../../utils';
 import {
   clearCurrentProfileTreeContent,
@@ -208,6 +209,15 @@ export const JobProfilesFormComponent = memo(({
     if (layerType === LAYER_TYPES.DUPLICATE && !isEmpty(childWrappers)) {
       const relsToInitialize = [...childWrappers];
 
+      const containsProfile = (wrapper, profileId) => wrapper.contentType !== PROFILE_TYPES.MAPPING_PROFILE
+        && (wrapper.profileId === profileId || (wrapper.childSnapshotWrappers || []).some(child => containsProfile(child, profileId)));
+
+      // The backend gives a relation's master the most recently created wrapper of that profile, following the
+      // order of relations. A child whose subtree reuses the master profile must therefore come last,
+      // otherwise the master's remaining children are attached to the reused profile instead.
+      const sortChildrenForWrapping = (children, masterProfileId) => [...children]
+        .sort((a, b) => Number(containsProfile(a, masterProfileId)) - Number(containsProfile(b, masterProfileId)));
+
       const composeRelations = (masterProfileId, masterProfileType) => (accumulator, currentValue) => {
         const {
           contentType,
@@ -226,12 +236,14 @@ export const JobProfilesFormComponent = memo(({
           detailProfileType: contentType,
           order,
           ...(reactTo && { reactTo }),
+          [RELATION_SOURCE]: currentValue,
         };
 
         accumulator.push(rel);
 
         if (!isEmpty(childSnapshotWrappers)) {
-          return childSnapshotWrappers.reduce(composeRelations(profileId, contentType), accumulator);
+          return sortChildrenForWrapping(childSnapshotWrappers, profileId)
+            .reduce(composeRelations(profileId, contentType), accumulator);
         }
 
         return accumulator;
