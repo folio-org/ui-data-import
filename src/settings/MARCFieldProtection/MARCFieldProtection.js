@@ -143,7 +143,7 @@ const DisableableTextField = ({
   ...rest
 }) => {
   const { values } = useFormState({ subscription: { values: true } });
-  const disabled = DISABLED_FOR_SUBFIELD_AND_INDICATORS_FIELDS.some(field => field === values.items?.[0]?.field);
+  const disabled = DISABLED_FOR_SUBFIELD_AND_INDICATORS_FIELDS.includes(values.items?.[0]?.field);
 
   return (
     <Field
