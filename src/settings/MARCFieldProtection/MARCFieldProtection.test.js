@@ -3,13 +3,13 @@ import { BrowserRouter as Router } from 'react-router-dom';
 import { noop } from 'lodash';
 import {
   screen,
-  fireEvent,
+  waitFor,
 } from '@folio/jest-config-stripes/testing-library/react';
+import userEvent from '@folio/jest-config-stripes/testing-library/user-event';
 import { runAxeTest } from '@folio/stripes-testing';
 
 import {
   renderWithIntl,
-  renderWithReduxForm,
   translationsProperties,
 } from '../../../test/jest/helpers';
 import '../../../test/jest/__mock__';
@@ -91,6 +91,16 @@ const stripesCustomProps = {
   ),
 };
 
+const click = element => act(async () => userEvent.click(element));
+
+const setValue = (element, value) => act(async () => {
+  await userEvent.clear(element);
+
+  if (value) {
+    await userEvent.type(element, value);
+  }
+});
+
 const renderMarcFieldProtection = () => {
   const component = () => (
     <Router>
@@ -98,10 +108,15 @@ const renderMarcFieldProtection = () => {
     </Router>
   );
 
-  return renderWithIntl(renderWithReduxForm(component), translationsProperties);
+  return renderWithIntl(component(), translationsProperties);
 };
 
 describe('MARCFieldProtection component', () => {
+  // the shared createRange mock lacks the methods userEvent relies on
+  beforeAll(() => {
+    document.createRange = () => new Range();
+  });
+
   it('should be rendered with no axe errors', async () => {
     const { container } = renderMarcFieldProtection();
 
@@ -125,78 +140,82 @@ describe('MARCFieldProtection component', () => {
 
   describe('validation', () => {
     describe('when field value is empty', () => {
-      it('validation error should appear', () => {
+      it('validation error should appear', async () => {
         const {
           getByText,
+          findByText,
           getByPlaceholderText,
         } = renderMarcFieldProtection();
 
-        fireEvent.click(getByText('New'));
+        await click(getByText('New'));
 
         const field = getByPlaceholderText('field');
 
-        fireEvent.change(field, { target: { value: '' } });
-        fireEvent.blur(field);
+        await setValue(field, '');
 
-        expect(getByText('Please fill this in to continue')).toBeDefined();
+        await click(screen.getByText('Save'));
+
+        expect(await findByText('Please fill this in to continue')).toBeDefined();
       });
     });
 
     describe('when field value is one of: Leader, LDR, 001, 002, 003, 004, 005, 009', () => {
       DISABLED_FOR_PROTECTING_FIELDS.forEach(protectedField => {
-        it('should disallow to protect it', () => {
+        it('should disallow to protect it', async () => {
           const {
             getByText,
             getByPlaceholderText,
           } = renderMarcFieldProtection();
 
-          fireEvent.click(getByText('New'));
+          await click(getByText('New'));
 
           const field = getByPlaceholderText('field');
 
-          fireEvent.change(field, { target: { value: protectedField } });
-          fireEvent.blur(field);
+          await setValue(field, protectedField);
 
-          expect(screen.getByText('Please enter * or other numeric value')).toBeDefined();
+          await click(screen.getByText('Save'));
+
+          expect(await screen.findByText('Please enter * or other numeric value')).toBeDefined();
         });
       });
     });
 
     describe('when field value is one of: 006, 007, 008', () => {
       DISABLED_FOR_SUBFIELD_AND_INDICATORS_FIELDS.forEach(protectedField => {
-        it('disallow asterisk to be entered into data field', () => {
+        it('disallow asterisk to be entered into data field', async () => {
           const {
             getByText,
+            findByText,
             getByPlaceholderText,
           } = renderMarcFieldProtection();
 
-          fireEvent.click(getByText('New'));
+          await click(getByText('New'));
 
           const field = getByPlaceholderText('field');
           const data = getByPlaceholderText('data');
 
-          fireEvent.change(field, { target: { value: protectedField } });
-          fireEvent.change(data, { target: { value: '*' } });
-          fireEvent.blur(data);
+          await setValue(field, protectedField);
+          await setValue(data, '*');
 
-          expect(getByText('Please enter other value')).toBeDefined();
+          await click(screen.getByText('Save'));
+
+          expect(await findByText('Please enter other value')).toBeDefined();
         });
 
-        it('indicators and subfield fields should be greyed out', () => {
+        it('indicators and subfield fields should be greyed out', async () => {
           const {
             getByText,
             getByPlaceholderText,
           } = renderMarcFieldProtection();
 
-          fireEvent.click(getByText('New'));
+          await click(getByText('New'));
 
           const field = getByPlaceholderText('field');
           const indicator1 = getByPlaceholderText('indicator1');
           const indicator2 = getByPlaceholderText('indicator2');
           const subfield = getByPlaceholderText('subfield');
 
-          fireEvent.change(field, { target: { value: protectedField } });
-          fireEvent.blur(field);
+          await setValue(field, protectedField);
 
           expect(indicator1).toBeDisabled();
           expect(indicator2).toBeDisabled();
@@ -206,98 +225,92 @@ describe('MARCFieldProtection component', () => {
     });
 
     describe('when field value is from 010 through 998', () => {
-      it('should require single characters in Ind 1, Ind 2, Subfield fields', () => {
+      it('should require single characters in Ind 1, Ind 2, Subfield fields', async () => {
         const {
           getByText,
           getAllByText,
           getByPlaceholderText,
         } = renderMarcFieldProtection();
 
-        fireEvent.click(getByText('New'));
+        await click(getByText('New'));
 
         const field = getByPlaceholderText('field');
         const indicator1 = getByPlaceholderText('indicator1');
         const indicator2 = getByPlaceholderText('indicator2');
         const subfield = getByPlaceholderText('subfield');
 
-        fireEvent.change(field, { target: { value: '010' } });
-        fireEvent.change(indicator1, { target: { value: '' } });
-        fireEvent.change(indicator2, { target: { value: '' } });
-        fireEvent.change(subfield, { target: { value: '' } });
-        fireEvent.blur(indicator1);
-        fireEvent.blur(indicator2);
-        fireEvent.blur(subfield);
+        await setValue(field, '010');
+        await setValue(indicator1, '');
+        await setValue(indicator2, '');
+        await setValue(subfield, '');
 
-        expect(getAllByText('Please enter * or alphanumeric value').length).toEqual(3);
+        await click(screen.getByText('Save'));
+
+        await waitFor(() => expect(getAllByText('Please enter * or alphanumeric value').length).toEqual(3));
       });
     });
 
     describe('when field value is 999', () => {
-      it('should disallow value "f" to be entered to indicators', () => {
+      it('should disallow value "f" to be entered to indicators', async () => {
         const {
           getByText,
           getAllByText,
           getByPlaceholderText,
         } = renderMarcFieldProtection();
 
-        fireEvent.click(getByText('New'));
+        await click(getByText('New'));
 
         const field = getByPlaceholderText('field');
         const indicator1 = getByPlaceholderText('indicator1');
         const indicator2 = getByPlaceholderText('indicator2');
 
-        fireEvent.change(field, { target: { value: '999' } });
-        fireEvent.change(indicator1, { target: { value: 'f' } });
-        fireEvent.change(indicator2, { target: { value: 'f' } });
+        await setValue(field, '999');
+        await setValue(indicator1, 'f');
+        await setValue(indicator2, 'f');
 
-        fireEvent.blur(indicator1);
-        fireEvent.blur(indicator2);
+        await click(screen.getByText('Save'));
 
-        expect(getAllByText('Please enter other value').length).toEqual(2);
+        await waitFor(() => expect(getAllByText('Please enter other value').length).toEqual(2));
       });
 
-      it('should disallow asterisk to be entered to both indicators', () => {
+      it('should disallow asterisk to be entered to both indicators', async () => {
         const {
           getByText,
           getAllByText,
           getByPlaceholderText,
         } = renderMarcFieldProtection();
 
-        fireEvent.click(getByText('New'));
+        await click(getByText('New'));
 
         const field = getByPlaceholderText('field');
         const indicator1 = getByPlaceholderText('indicator1');
         const indicator2 = getByPlaceholderText('indicator2');
 
-        fireEvent.change(field, { target: { value: '999' } });
-        fireEvent.change(indicator1, { target: { value: '*' } });
-        fireEvent.change(indicator2, { target: { value: '*' } });
+        await setValue(field, '999');
+        await setValue(indicator1, '*');
+        await setValue(indicator2, '*');
 
-        fireEvent.blur(indicator1);
-        fireEvent.blur(indicator2);
+        await click(screen.getByText('Save'));
 
-        expect(getAllByText('Please enter other value').length).toEqual(2);
+        await waitFor(() => expect(getAllByText('Please enter other value').length).toEqual(2));
       });
 
-      it('should allow asterisk to be entered to one of the indicators', () => {
+      it('should allow asterisk to be entered to one of the indicators', async () => {
         const {
           getByText,
           queryAllByText,
           getByPlaceholderText,
         } = renderMarcFieldProtection();
 
-        fireEvent.click(getByText('New'));
+        await click(getByText('New'));
 
         const field = getByPlaceholderText('field');
         const indicator1 = getByPlaceholderText('indicator1');
         const indicator2 = getByPlaceholderText('indicator2');
 
-        fireEvent.change(field, { target: { value: '999' } });
-        fireEvent.change(indicator1, { target: { value: 'a' } });
-        fireEvent.change(indicator2, { target: { value: '*' } });
-
-        fireEvent.blur(indicator1);
-        fireEvent.blur(indicator2);
+        await setValue(field, '999');
+        await setValue(indicator1, 'a');
+        await setValue(indicator2, '*');
 
         expect(queryAllByText('Please enter other value').length).toEqual(0);
       });
