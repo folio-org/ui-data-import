@@ -486,7 +486,6 @@ class SearchAndSortComponent extends Component {
     } = this.props;
 
     const commonProps = {
-      key: pathname,
       stripes,
       editContainer: fullWidthContainer,
       parentResources,
@@ -513,6 +512,7 @@ class SearchAndSortComponent extends Component {
         render={
           routeProps => (
             <ViewRecordComponent
+              key={pathname}
               {...viewRecordComponentProps}
               {...routeProps}
               {...detailProps}
