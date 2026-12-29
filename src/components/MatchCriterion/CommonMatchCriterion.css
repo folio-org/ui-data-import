@@ -1,5 +1,5 @@
 .matchCriteria {
-  background-color: #616161;
+  background-color: light-dark(#616161, #909090);
 
   & > :last-child > :last-child {
     margin-top: 0;
@@ -7,7 +7,7 @@
 
   & [class|="headerInner"] {
     & > span {
-        color: #b2b2b2;
+        color: light-dark(#b2b2b2, #333);
     }
 
     & > div {
@@ -21,26 +21,26 @@
     border-radius: 0;
 
     & .incoming {
-      background-color: #b2b2b2;
+      background-color: light-dark(#b2b2b2, #666);
 
       & label :not(:first-child) {
-        color: #616161;
+        color: light-dark(#616161, #eee);
       }
 
       & .field > :first-child {
-        color: #616161;
+        color: light-dark(#616161, #eee);
       }
     }
 
     & .inputContainer {
-      background-color: #e5e5e5;
+      background-color: light-dark(#e5e5e5, #3a3a3a);
 
       & [class|="content"] [class|="formControl"] {
         margin-bottom: 0;
       }
 
       & input, & select {
-        background-color: #ffffff;
+        background-color: var(--bg);
       }
     }
 
@@ -55,18 +55,18 @@
     }
 
     & .criterionSection {
-      background-color: #b2b2b2;
+      background-color: light-dark(#b2b2b2, #666);
     }
 
     & .existing {
-      background-color: #b2b2b2;
+      background-color: light-dark(#b2b2b2, #666);
 
       & label :not(:first-child) {
-        color: #616161;
+        color: light-dark(#616161, #eee);
       }
 
       & .field > :first-child {
-        color: #616161;
+        color: light-dark(#616161, #eee);
       }
     }
   }

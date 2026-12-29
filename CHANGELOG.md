@@ -14,6 +14,7 @@
 * Block new matches/actions for Delete Authority job profiles. (UIDATIMP-1780)
 * Disable actions on the field mapping profile - `Default - Delete MARC Authority records`. (UIDATIMP-1775)
 * Add FE validation to Use a qualifier when the field is blank. (UIDATIMP-1779)
+* Update styles to support a dark color-scheme. (UIDATIMP-1803)
 
 ### Bugs fixed:
 * Fix translation for select placeholder. (UIDATIMP-1756)

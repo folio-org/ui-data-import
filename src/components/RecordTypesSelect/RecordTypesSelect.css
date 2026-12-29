@@ -55,7 +55,7 @@
 }
 
 .disabledItem {
-  background-color: #ccc;
+  background-color: light-dark(#ccc, #555);
   color: var(--color-text);
   opacity: 0.6;
   pointer-events: none;
@@ -106,9 +106,9 @@
   left: var(--selected-line-margin);
   right: var(--selected-line-margin);
   transform: translate(0, var(--selected-line-margin));
-  border: var(--selected-line-border-width) solid #3986c5;
+  border: var(--selected-line-border-width) solid light-dark(#3986c5, #8ab4f8);
   border-radius: .5rem;
-  background-color: rgba(197, 218, 244, 0.6);
+  background-color: light-dark(rgba(197, 218, 244, 0.6), rgba(138 180 248 / 20%));
   pointer-events: none;
 }
 
@@ -120,9 +120,9 @@
 .hintMessage {
   pointer-events: all !important;
   padding: 4px 8px;
-  background-color: #616161;
+  background-color: light-dark(#616161, #909090);
   border-radius: .5rem;
-  color: #fff;
+  color: light-dark(#fff, var(--bg));
   margin: 4px;
   white-space: pre-line;
   align-self: stretch;
