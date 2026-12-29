@@ -8,7 +8,7 @@
   width: auto;
   height: auto;
   margin: 5px;
-  background-color: #ffffff;
+  background-color: var(--bg);
   outline: 1px solid #242725;
   & .header, & .filter, & .themes {
     display: flex;

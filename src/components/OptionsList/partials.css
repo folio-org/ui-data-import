@@ -5,7 +5,7 @@
   margin: 0;
   padding: 0;
   border-radius: 0;
-  background-color: rgba(0, 0, 0, 0.03);
+  background-color: var(--color-fill);
   & ul {
     margin: 0;
     list-style: none;
